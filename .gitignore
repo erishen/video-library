@@ -1,0 +1,11 @@
+/target
+**/*.rs.bk
+Cargo.lock
+
+# 运行时数据（索引库与扫描根由用户本地提供，不入库）
+/data
+.env
+
+# 前端构建产物与依赖
+frontend/node_modules
+frontend/dist
