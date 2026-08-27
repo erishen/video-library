@@ -128,7 +128,10 @@ fn ffprobe(path: &Path) -> ProbeOutcome {
     // 遍历流：视频取第一条，音频取第一条。
     let streams = value.get("streams").and_then(|s| s.as_array());
     for stream in streams.into_iter().flatten() {
-        let kind = stream.get("codec_type").and_then(|v| v.as_str()).unwrap_or("");
+        let kind = stream
+            .get("codec_type")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
         match kind {
             "video" => {
                 has_video_stream = true;
@@ -136,8 +139,14 @@ fn ffprobe(path: &Path) -> ProbeOutcome {
                     .get("codec_name")
                     .and_then(|v| v.as_str())
                     .map(|s| s.to_ascii_lowercase());
-                meta.width = stream.get("width").and_then(|v| v.as_u64()).map(|v| v as u32);
-                meta.height = stream.get("height").and_then(|v| v.as_u64()).map(|v| v as u32);
+                meta.width = stream
+                    .get("width")
+                    .and_then(|v| v.as_u64())
+                    .map(|v| v as u32);
+                meta.height = stream
+                    .get("height")
+                    .and_then(|v| v.as_u64())
+                    .map(|v| v as u32);
                 // 帧率：优先 avg_frame_rate（"num/den"），解析失败回退 r_frame_rate。
                 let rate = stream
                     .get("avg_frame_rate")

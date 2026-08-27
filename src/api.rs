@@ -13,9 +13,9 @@ use crate::{
     error::ApiError,
     file_token::{make_token, verify_token},
     model::{
-        CleanupResult, DecideKeepRequest, DeleteScanResult, DuplicatePage, RootsResponse,
-        ScanPage, ScanQuery, ScanStatus, ScanTask, Stats, TranscodeStatus, UpdateVideoRequest,
-        Video, VideoPage, VideoQuery,
+        CleanupResult, DecideKeepRequest, DeleteScanResult, DuplicatePage, RootsResponse, ScanPage,
+        ScanQuery, ScanStatus, ScanTask, Stats, TranscodeStatus, UpdateVideoRequest, Video,
+        VideoPage, VideoQuery,
     },
     static_files,
 };
@@ -87,10 +87,7 @@ fn resolve_folder_name(name: &str, library_root: &std::path::Path) -> Option<std
 /// 按 canonicalize 后的真实路径去重（macOS 下同一物理目录常有多个入口，
 /// 如 /Users 与 /Volumes/Macintosh HD/Users，去重后才判断是否唯一）。
 /// 唯一命中返回 `Ok(绝对路径)`；零个或多个返回 `Err(命中数)`。
-fn find_unique_dir(
-    roots: &[std::path::PathBuf],
-    name: &str,
-) -> Result<std::path::PathBuf, usize> {
+fn find_unique_dir(roots: &[std::path::PathBuf], name: &str) -> Result<std::path::PathBuf, usize> {
     let mut found: Option<std::path::PathBuf> = None;
     let mut count = 0usize;
     let mut seen = std::collections::HashSet::new();
@@ -191,7 +188,10 @@ pub fn router(state: AppState) -> Router {
         .route("/stats", get(stats))
         .route("/roots", get(list_roots))
         .route("/volumes", get(volumes))
-        .route("/videos/{id}/transcode", get(transcode_status).post(transcode_start))
+        .route(
+            "/videos/{id}/transcode",
+            get(transcode_status).post(transcode_start),
+        )
         .route("/duplicates", get(duplicates))
         .route("/duplicates/{hash}/keep", post(duplicate_keep))
         .route("/duplicates/{hash}/dismiss", post(duplicate_dismiss))
@@ -333,9 +333,7 @@ async fn list_videos(
     Ok(Json(page))
 }
 
-async fn list_roots(
-    State(state): State<AppState>,
-) -> Result<Json<RootsResponse>, ApiError> {
+async fn list_roots(State(state): State<AppState>) -> Result<Json<RootsResponse>, ApiError> {
     let response = state.list_roots().await?;
     Ok(Json(response))
 }
@@ -480,9 +478,7 @@ async fn duplicate_dismiss(
     Ok(Json(affected))
 }
 
-async fn cleanup_decisions(
-    State(state): State<AppState>,
-) -> Result<Json<CleanupResult>, ApiError> {
+async fn cleanup_decisions(State(state): State<AppState>) -> Result<Json<CleanupResult>, ApiError> {
     Ok(Json(state.apply_decisions().await?))
 }
 
@@ -564,10 +560,7 @@ async fn serve_path_file(
             .status(StatusCode::PARTIAL_CONTENT)
             .header(header::CONTENT_TYPE, mime)
             .header(header::ACCEPT_RANGES, "bytes")
-            .header(
-                header::CONTENT_RANGE,
-                format!("bytes {start}-{end}/{size}"),
-            )
+            .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{size}"))
             .header(header::CONTENT_LENGTH, content_length)
             .body(body)
             .map_err(|e| ApiError::internal(format!("build response: {e}")))?;

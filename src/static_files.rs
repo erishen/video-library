@@ -12,7 +12,7 @@ use axum::{
 };
 use serde::Serialize;
 
-use crate::{store::AppState, error::ApiError};
+use crate::{error::ApiError, store::AppState};
 
 #[derive(Serialize)]
 struct HealthStatus {
@@ -24,9 +24,7 @@ async fn index(State(state): State<AppState>) -> Response {
     serve_file(&state.config.frontend_dir, Path::new("index.html")).await
 }
 
-async fn health(
-    State(state): State<AppState>,
-) -> Result<Json<HealthStatus>, ApiError> {
+async fn health(State(state): State<AppState>) -> Result<Json<HealthStatus>, ApiError> {
     let stats = state.stats().await?;
     Ok(Json(HealthStatus {
         status: "ok",
@@ -36,10 +34,7 @@ async fn health(
 
 /// 托管 `frontend/dist/` 下的静态资源（css/js/图标等）。
 /// 请求路径 `/assets/{rest}` 映射到构建产物的 `assets/{rest}`（Vite 输出约定）。
-async fn asset(
-    State(state): State<AppState>,
-    AxumPath(rest): AxumPath<String>,
-) -> Response {
+async fn asset(State(state): State<AppState>, AxumPath(rest): AxumPath<String>) -> Response {
     serve_file(&state.config.frontend_dir, &Path::new("assets").join(&rest)).await
 }
 
@@ -72,12 +67,7 @@ async fn read_and_respond(path: &Path) -> Response {
             let mime = mime_guess::from_path(path)
                 .first_or_octet_stream()
                 .to_string();
-            (
-                StatusCode::OK,
-                [(header::CONTENT_TYPE, mime)],
-                bytes,
-            )
-                .into_response()
+            (StatusCode::OK, [(header::CONTENT_TYPE, mime)], bytes).into_response()
         }
         Err(_) => (StatusCode::NOT_FOUND, "not found").into_response(),
     }

@@ -10,9 +10,9 @@ use std::{
 };
 
 use governor::{Quota, RateLimiter};
+use rusqlite::OptionalExtension;
 use tokio::sync::{Mutex, Semaphore};
 use tokio_rusqlite::Connection;
-use rusqlite::OptionalExtension;
 use walkdir::WalkDir;
 
 use crate::{
@@ -172,7 +172,9 @@ impl AppState {
         } else {
             // 孤儿任务（后端重启过 / worker 早已结束）：active_scans 里没有对应条目，
             // 仅靠 worker 翻转已不可能，直接把 DB 状态翻掉，让 UI 停止显示「扫描中」。
-            self.store.finish_scan(id, ScanStatus::Cancelled, None).await;
+            self.store
+                .finish_scan(id, ScanStatus::Cancelled, None)
+                .await;
         }
         let task = self
             .store
@@ -217,7 +219,9 @@ impl AppState {
             .await?
             .ok_or_else(|| ApiError::not_found("video not found"))?;
         if !src.exists() {
-            return Err(ApiError::not_found("视频源文件不可访问（磁盘未连接或文件已被移动/删除）"));
+            return Err(ApiError::not_found(
+                "视频源文件不可访问（磁盘未连接或文件已被移动/删除）",
+            ));
         }
         let permit = match self.thumb_permits.clone().acquire_owned().await {
             Ok(permit) => permit,
@@ -226,13 +230,17 @@ impl AppState {
         let ffmpeg = self.config.transcode_ffmpeg.clone();
         let src_for_worker = src.clone();
         let out_for_worker = out.clone();
-        let result =
-            tokio::task::spawn_blocking(move || run_ffmpeg_thumb(&ffmpeg, &src_for_worker, &out_for_worker)).await;
+        let result = tokio::task::spawn_blocking(move || {
+            run_ffmpeg_thumb(&ffmpeg, &src_for_worker, &out_for_worker)
+        })
+        .await;
         drop(permit);
         match result {
             Ok(Ok(())) => Ok(out),
             Ok(Err(message)) => Err(ApiError::internal(format!("生成缩略图失败：{message}"))),
-            Err(join_error) => Err(ApiError::internal(format!("生成缩略图失败：join: {join_error}"))),
+            Err(join_error) => Err(ApiError::internal(format!(
+                "生成缩略图失败：join: {join_error}"
+            ))),
         }
     }
 
@@ -281,7 +289,9 @@ impl AppState {
                 .unwrap_or_default();
             let base_gone = !base.is_empty() && !std::path::Path::new(&base).exists();
             return Err(ApiError::not_found(if base_gone {
-                format!("视频源文件不可访问：所在目录「{base}」不存在或磁盘未连接，请插上外接盘后再试")
+                format!(
+                    "视频源文件不可访问：所在目录「{base}」不存在或磁盘未连接，请插上外接盘后再试"
+                )
             } else {
                 "视频源文件缺失（视频文件可能已被移动/删除）".to_owned()
             }));
@@ -320,7 +330,10 @@ impl AppState {
                 match self.store.video_path(video_id).await {
                     Ok(Some(path)) if path.exists() => path,
                     _ => {
-                        let _ = self.store.set_transcode_status(video_id, "idle", None).await;
+                        let _ = self
+                            .store
+                            .set_transcode_status(video_id, "idle", None)
+                            .await;
                         return;
                     }
                 }
@@ -342,7 +355,10 @@ impl AppState {
         drop(permit);
         match result {
             Ok(Ok(())) => {
-                let _ = self.store.set_transcode_status(video_id, "done", None).await;
+                let _ = self
+                    .store
+                    .set_transcode_status(video_id, "done", None)
+                    .await;
             }
             Ok(Err(message)) => {
                 let _ = self
@@ -370,7 +386,8 @@ impl AppState {
 
         // 文件枚举是阻塞 IO，挪到独立线程。
         let files: Vec<PathBuf> =
-            match tokio::task::spawn_blocking(move || collect_video_files(&collect_root, &exts)).await
+            match tokio::task::spawn_blocking(move || collect_video_files(&collect_root, &exts))
+                .await
             {
                 Ok(files) => files,
                 Err(join_err) => {
@@ -726,8 +743,10 @@ impl VideoStore {
                     )?,
                     None => 0,
                 };
-                let deleted_scans =
-                    c.execute("DELETE FROM scan_tasks WHERE id = ?1", rusqlite::params![id])?;
+                let deleted_scans = c.execute(
+                    "DELETE FROM scan_tasks WHERE id = ?1",
+                    rusqlite::params![id],
+                )?;
                 Ok((deleted_scans, deleted_videos))
             })
             .await
@@ -798,11 +817,15 @@ impl VideoStore {
     }
 
     /// 该扫描根下、浏览器不可直接播放且没有转码产物的视频 ID（供扫描后自动转码）。
-    pub(crate) async fn transcode_candidates(&self, base_path: &Path) -> Result<Vec<u64>, ApiError> {
+    pub(crate) async fn transcode_candidates(
+        &self,
+        base_path: &Path,
+    ) -> Result<Vec<u64>, ApiError> {
         let root = base_path.to_string_lossy().to_string();
         let conn = self.conn.clone();
         conn.call(move |c| {
-            let mut stmt = c.prepare("SELECT id, codec, container FROM videos WHERE base_path = ?1")?;
+            let mut stmt =
+                c.prepare("SELECT id, codec, container FROM videos WHERE base_path = ?1")?;
             let rows = stmt.query_map(rusqlite::params![root], |row| {
                 Ok((
                     row.get::<_, u64>(0)?,
@@ -877,7 +900,11 @@ impl VideoStore {
                 "SELECT relative_path, size_bytes, mtime FROM videos WHERE base_path = ?1",
             )?;
             let rows = stmt.query_map(rusqlite::params![base], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?))
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, i64>(2)?,
+                ))
             })?;
             for row in rows {
                 let (rel, size, mtime) = row?;
@@ -1360,10 +1387,7 @@ impl VideoStore {
     pub(crate) async fn apply_decisions(&self) -> Result<usize, ApiError> {
         let conn = self.conn.clone();
         conn.call(move |c| -> rusqlite::Result<usize> {
-            let n = c.execute(
-                "DELETE FROM videos WHERE disposition = 'remove'",
-                [],
-            )?;
+            let n = c.execute("DELETE FROM videos WHERE disposition = 'remove'", [])?;
             Ok(n)
         })
         .await
@@ -1387,10 +1411,7 @@ impl VideoStore {
 
 // ---------------- 自由函数 ----------------
 
-fn key_stat_query(
-    c: &rusqlite::Connection,
-    sql: &str,
-) -> rusqlite::Result<Vec<KeyStat>> {
+fn key_stat_query(c: &rusqlite::Connection, sql: &str) -> rusqlite::Result<Vec<KeyStat>> {
     let mut stmt = c.prepare(sql)?;
     let rows = stmt.query_map([], |r| {
         Ok(KeyStat {
@@ -1521,7 +1542,8 @@ fn is_browser_playable(codec: &str, container: &str) -> bool {
 /// 同步阻塞调用，只归转码 worker 的 spawn_blocking 使用。
 fn run_ffmpeg(ffmpeg: &str, src: &Path, out: &Path) -> Result<(), String> {
     if let Some(parent) = out.parent() {
-        fs::create_dir_all(parent).map_err(|err| format!("创建目录 {} 失败: {err}", parent.display()))?;
+        fs::create_dir_all(parent)
+            .map_err(|err| format!("创建目录 {} 失败: {err}", parent.display()))?;
     }
     if out.exists() {
         fs::remove_file(out).ok(); // 断点残留：清掉后重转
@@ -1561,7 +1583,8 @@ fn run_ffmpeg(ffmpeg: &str, src: &Path, out: &Path) -> Result<(), String> {
 /// 极短视频（<1s）第 1 秒可能无效，回退到第 0 帧。
 fn run_ffmpeg_thumb(ffmpeg: &str, src: &Path, out: &Path) -> Result<(), String> {
     if let Some(parent) = out.parent() {
-        fs::create_dir_all(parent).map_err(|err| format!("创建目录 {} 失败: {err}", parent.display()))?;
+        fs::create_dir_all(parent)
+            .map_err(|err| format!("创建目录 {} 失败: {err}", parent.display()))?;
     }
     let extract = |seek: &str| {
         std::process::Command::new(ffmpeg)
@@ -1637,8 +1660,8 @@ fn read_video_file(
         // （如 TypeScript 源码、样例文本），不入库，也不计入失败的扫描项。
         return Ok(None);
     }
-    let content_hash = hash_file(path, hash_mode)
-        .map_err(|err| format!("hash {}: {err}", path.display()))?;
+    let content_hash =
+        hash_file(path, hash_mode).map_err(|err| format!("hash {}: {err}", path.display()))?;
 
     let duration_ms = video_meta.duration_ms;
     let taken_note = file_mtime(path);

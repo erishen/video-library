@@ -4,7 +4,10 @@ use serde::{Deserialize, Serialize};
 /// 服务端内部仍持有真实路径（文件读取依赖它），仅对外序列化时脱敏。
 /// 注意：仅用于「纯展示」字段；凡前端会回传用作查询过滤的字段（如 `RootEntry.path`）
 /// 不能脱敏，否则回传值无法匹配数据库里的真实 base_path。
-fn serialize_masked_path<S: serde::Serializer>(value: &str, serializer: S) -> Result<S::Ok, S::Error> {
+fn serialize_masked_path<S: serde::Serializer>(
+    value: &str,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
     let masked = if let Ok(home) = std::env::var("HOME") {
         if !home.is_empty() && value.starts_with(&home) {
             format!("~{}", &value[home.len()..])
