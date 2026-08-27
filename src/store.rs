@@ -190,12 +190,6 @@ impl AppState {
         Ok(result)
     }
 
-    /// 启动恢复：把残留的 running/pending 扫描任务标为 cancelled。
-    /// 进程重启后 active_scans 必然为空，这些任务不可能再有活 worker，属孤儿死任务。
-    pub(crate) async fn recover_orphaned_scans(&self) {
-        self.store.recover_orphaned_scans().await;
-    }
-
     /// 转码产物路径：`<transcode_dir>/<video_id>.mp4`，幂等可复用。
     pub(crate) fn transcode_path(&self, id: u64) -> PathBuf {
         self.config.transcode_dir.join(format!("{id}.mp4"))
