@@ -165,3 +165,6 @@ make fe-build        # build frontend into frontend/dist
 make start           # production-style daemon (build frontend + nohup backend, log data/app.log)
 cargo test           # tests
 ```
+
+## Related Articles
+- [Purely Local Read-Only Video Indexing: blake3 Content Deduplication and Range Preview, How I Never Modify a Single Original File](https://erishen.cn/video_library-en/)

@@ -133,3 +133,6 @@ make fe-build        # 构建前端产物到 frontend/dist
 make start           # 生产式后台启动（build 前端 + nohup 后端，日志 data/app.log）
 cargo test           # 测试
 ```
+
+## 相关文章
+- [纯本地只读视频索引：blake3 内容去重与 Range 预览，我如何做到绝不改动一个原文件](https://erishen.cn/video_library/)
